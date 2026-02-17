@@ -1,0 +1,12 @@
+.venv/
+__pycache__/
+*.pyc
+.env
+*.log
+
+# Spark local artifacts
+metastore_db/
+spark-warehouse/
+
+# macOS
+.DS_Store

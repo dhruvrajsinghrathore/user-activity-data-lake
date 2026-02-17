@@ -1,0 +1,8 @@
+logs/
+*.py[cod]
+__pycache__/
+.venv/
+venv/
+.env
+*.swp
+*.swo

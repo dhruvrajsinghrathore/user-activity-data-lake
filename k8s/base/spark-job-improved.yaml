@@ -1,0 +1,71 @@
+apiVersion: batch/v1
+kind: Job
+metadata:
+  name: project2-pipeline-job-{{ .Date }}  # Use date or unique ID
+  namespace: analytics
+  labels:
+    app: project2
+    component: pipeline
+spec:
+  backoffLimit: 2
+  activeDeadlineSeconds: 3600  # 1 hour timeout
+  ttlSecondsAfterFinished: 86400  # Clean up after 24h
+  template:
+    metadata:
+      labels:
+        app: project2
+        component: pipeline
+    spec:
+      serviceAccountName: spark-sa
+      restartPolicy: Never
+      containers:
+        - name: spark-pipeline
+          image: project2-spark:latest
+          imagePullPolicy: IfNotPresent
+          envFrom:
+            - secretRef:
+                name: project2-secrets
+          env:
+            - name: SPARK_NAMESPACE
+              valueFrom:
+                fieldRef:
+                  fieldPath: metadata.namespace
+          resources:
+            requests:
+              memory: "2Gi"
+              cpu: "1"
+            limits:
+              memory: "4Gi"
+              cpu: "2"
+          command: ["/bin/sh", "-c"]
+          args:
+            - |
+              set -e
+              echo "[$(date)] Starting Project2 Pipeline..."
+              PACKAGES="io.delta:delta-spark_2.12:3.2.0,org.apache.hadoop:hadoop-aws:3.3.4"
+              
+              echo "[$(date)] Phase 1: Bronze Job..."
+              spark-submit --packages "$PACKAGES" \
+                --conf spark.sql.extensions=io.delta.sql.DeltaSparkSessionExtension \
+                --conf spark.sql.catalog.spark_catalog=org.apache.spark.sql.delta.catalog.DeltaCatalog \
+                /opt/project/spark-jobs/01_bronze.py
+              
+              echo "[$(date)] Phase 2: Silver Job..."
+              spark-submit --packages "$PACKAGES" \
+                --conf spark.sql.extensions=io.delta.sql.DeltaSparkSessionExtension \
+                --conf spark.sql.catalog.spark_catalog=org.apache.spark.sql.delta.catalog.DeltaCatalog \
+                /opt/project/spark-jobs/02_silver.py
+              
+              echo "[$(date)] Phase 3: Gold Job..."
+              spark-submit --packages "$PACKAGES" \
+                --conf spark.sql.extensions=io.delta.sql.DeltaSparkSessionExtension \
+                --conf spark.sql.catalog.spark_catalog=org.apache.spark.sql.delta.catalog.DeltaCatalog \
+                /opt/project/spark-jobs/03_gold.py
+              
+              echo "[$(date)] Phase 4: MongoDB Sync..."
+              spark-submit --packages "$PACKAGES" \
+                --conf spark.sql.extensions=io.delta.sql.DeltaSparkSessionExtension \
+                --conf spark.sql.catalog.spark_catalog=org.apache.spark.sql.delta.catalog.DeltaCatalog \
+                /opt/project/spark-jobs/04_sync_mongo.py
+              
+              echo "[$(date)] Pipeline complete!"

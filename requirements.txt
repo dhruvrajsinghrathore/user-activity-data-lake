@@ -1,0 +1,20 @@
+# FastAPI & Web
+fastapi==0.116.1
+uvicorn[standard]==0.35.0
+pydantic==2.10.6
+
+# Database
+pymongo==4.10.1
+
+# Utilities
+python-dotenv==1.0.1
+requests==2.32.3
+
+# Airflow (for local DAG authoring and IDE import resolution; pipeline runs in Docker)
+# Use 2.10.x for Python 3.12+; Docker image stays 2.7.3 (Python 3.11) - DAG API is compatible
+apache-airflow>=2.10.0,<3
+
+# Spark (only needed in Docker, but for local testing with spark-jobs)
+# Uncomment below if running Spark locally
+# pyspark==3.5.0
+# delta-spark==3.2.0

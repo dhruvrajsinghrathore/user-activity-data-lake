@@ -1,0 +1,61 @@
+apiVersion: batch/v1
+kind: CronJob
+metadata:
+  name: project2-pipeline-daily
+  namespace: analytics
+  labels:
+    app: project2
+    component: pipeline-scheduler
+spec:
+  schedule: "0 2 * * *"  # 2 AM UTC daily
+  concurrencyPolicy: Forbid  # Don't run multiple jobs simultaneously
+  successfulJobsHistoryLimit: 5
+  failedJobsHistoryLimit: 5
+  jobTemplate:
+    metadata:
+      labels:
+        app: project2
+        component: pipeline
+    spec:
+      backoffLimit: 2
+      activeDeadlineSeconds: 3600
+      ttlSecondsAfterFinished: 604800  # Clean up after 7 days
+      template:
+        metadata:
+          labels:
+            app: project2
+            component: pipeline
+        spec:
+          serviceAccountName: spark-sa
+          restartPolicy: Never
+          containers:
+            - name: spark-pipeline
+              image: project2-spark:latest
+              imagePullPolicy: IfNotPresent
+              envFrom:
+                - secretRef:
+                    name: project2-secrets
+              resources:
+                requests:
+                  memory: "2Gi"
+                  cpu: "1"
+                limits:
+                  memory: "4Gi"
+                  cpu: "2"
+              command: ["/bin/sh", "-c"]
+              args:
+                - |
+                  set -e
+                  echo "[$(date)] Starting scheduled Project2 Pipeline..."
+                  PACKAGES="io.delta:delta-spark_2.12:3.2.0,org.apache.hadoop:hadoop-aws:3.3.4"
+                  
+                  for job in 01_bronze 02_silver 03_gold 04_sync_mongo; do
+                    echo "[$(date)] Running: $job.py..."
+                    spark-submit --packages "$PACKAGES" \
+                      --conf spark.sql.extensions=io.delta.sql.DeltaSparkSessionExtension \
+                      --conf spark.sql.catalog.spark_catalog=org.apache.spark.sql.delta.catalog.DeltaCatalog \
+                      /opt/project/spark-jobs/${job}.py
+                    echo "[$(date)] Completed: $job.py"
+                  done
+                  
+                  echo "[$(date)] Scheduled pipeline complete!"

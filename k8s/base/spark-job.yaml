@@ -1,0 +1,27 @@
+apiVersion: batch/v1
+kind: Job
+metadata:
+  name: project2-pipeline-job
+  namespace: analytics
+spec:
+  backoffLimit: 1
+  template:
+    spec:
+      restartPolicy: Never
+      containers:
+        - name: spark-pipeline
+          image: project2-spark:latest
+          imagePullPolicy: IfNotPresent
+          envFrom:
+            - secretRef:
+                name: project2-secrets
+          command: ["/bin/sh", "-c"]
+          args:
+            - |
+              set -e
+              PACKAGES="io.delta:delta-spark_2.12:3.2.0,org.apache.hadoop:hadoop-aws:3.3.4"
+              CONF="--conf spark.sql.extensions=io.delta.sql.DeltaSparkSessionExtension --conf spark.sql.catalog.spark_catalog=org.apache.spark.sql.delta.catalog.DeltaCatalog --conf spark.hadoop.fs.s3a.endpoint=${S3_ENDPOINT} --conf spark.hadoop.fs.s3a.access.key=${AWS_ACCESS_KEY_ID} --conf spark.hadoop.fs.s3a.secret.key=${AWS_SECRET_ACCESS_KEY} --conf spark.hadoop.fs.s3a.path.style.access=true"
+              spark-submit --packages "$PACKAGES" $CONF /opt/project/spark-jobs/01_bronze.py
+              spark-submit --packages "$PACKAGES" $CONF /opt/project/spark-jobs/02_silver.py
+              spark-submit --packages "$PACKAGES" $CONF /opt/project/spark-jobs/03_gold.py
+              spark-submit --packages "$PACKAGES" $CONF /opt/project/spark-jobs/04_sync_mongo.py

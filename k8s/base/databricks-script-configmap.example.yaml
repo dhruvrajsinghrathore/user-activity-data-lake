@@ -1,0 +1,9 @@
+apiVersion: v1
+kind: ConfigMap
+metadata:
+  name: project2-code-config
+  namespace: analytics
+data:
+  trigger_databricks_job.py: |
+    # Replace with content from scripts/trigger_databricks_job.py
+    print("Mount script here or bake it in a custom image")
